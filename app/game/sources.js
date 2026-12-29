@@ -127,19 +127,20 @@ import { formatBytes } from '../state/size.js';
     release.requiresBrowser ? 1 : 0
   ] });
   var compare = (a, b) => a.rank.reduce((order, value, i) => order || value - b.rank[i], 0) || a.index - b.index;
-  function preferredRelease(releases, torboxIds) {
+  // With `only`, a release TorBox cannot fetch is never picked, even when that leaves none.
+  function preferredRelease(releases, torboxIds, only = false) {
     return releases.map((release, index) => ({release, index}))
-      .filter(({release}) => !pausedSource(release))
+      .filter(({release}) => !pausedSource(release) && (!only || Boolean(torboxIds?.has(release.id))))
       .map(({release, index}) => ranked(release, index)).sort((a, b) => {
         // Availability and complete-game checks still win, then TorBox, then the old order.
         for (let i = 0; i < 3; i++) if (a.rank[i] !== b.rank[i]) return a.rank[i] - b.rank[i];
         return Number(!!torboxIds?.has(b.release.id)) - Number(!!torboxIds?.has(a.release.id)) || compare(a, b);
       })[0]?.index ?? -1;
   }
-  function sourceSections(releases) {
+  function sourceSections(releases, onlyIds = null) {
     const sections = ["direct", "page", "browser", "dlc", "unavailable"].map((group) => ({ group, items: [] }));
     releases.forEach((release, index) => {
-      if (pausedSource(release)) return;
+      if (pausedSource(release) || onlyIds && !onlyIds.has(release.id)) return;
       const { group } = describeSource(release);
       const into = group !== "unavailable" && isDlc(release) ? "dlc" : group;
       sections.find((section) => section.group === into).items.push({ release, index });

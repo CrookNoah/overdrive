@@ -8,6 +8,7 @@ import { preferredRelease, requiredFirmware } from './sources.js';
 import { useT } from '../i18n/index.js';
 import en from '../i18n/locales/en.json';
 import { formatDate3 } from '../state/catalog.js';
+import { useTorboxSources } from '../state/debrid.js';
 import { detailsOf } from '../state/homebrew.js';
 import { formatBytes, formatSize } from '../state/size.js';
 import { PlatformBadge } from '../ui/PlatformBadge.jsx';
@@ -20,7 +21,8 @@ import { Text, View } from '@ps5-react/core';
   function GameFacts({ game }) {
     const t2 = useT();
     const releases = game.releases || [];
-    const preferred = releases[preferredRelease(releases)];
+    const torbox = useTorboxSources(game);
+    const preferred = releases[preferredRelease(releases, torbox.only ? torbox.ids : undefined, torbox.only)];
     const bytes = preferred?.sizeBytes;
     // The firmware the recommended source needs (issue #13); shown only where its label names one.
     const firmware = preferred ? requiredFirmware(preferred) : null;

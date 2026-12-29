@@ -145,3 +145,18 @@ test('the lists are read without the key, once, and an unread list rules nothing
   assert.equal(debridURL({ parts: [{ sources: [{ url: PAGE }] }] }), PAGE);
   assert.equal(debridURL({ url: PAGE, headers: { Authorization: 'x' } }), '');
 });
+
+test('TorBox-only mode forces a catalog job with no choice, and leaves homebrew and links alone', async () => {
+  const release = { url: PAGE, sizeBytes: 900 };
+  const make = (only) => createCatalogDebridResolver({ http: {}, getSettings: () => ({ torbox: 'tb-key' }), log() {}, only: () => only,
+    hosts: { check: async (_service, url) => ({ state: url === PAGE ? 'yes' : 'no', host: 'other.example' }) },
+    automatic: { resolve: async () => 'automatic' }, direct: { resolve: async () => 'direct' },
+    clients: { torbox: () => ({ prepare: async () => ({ url: CDN }) }) } });
+  const strict = make('torbox');
+  assert.equal((await strict.resolve(release, { catalog: true })).url, CDN);
+  await assert.rejects(strict.resolve({ url: 'https://other.example/x' }, { catalog: true }), /does not support/);
+  await assert.rejects(strict.resolve({ ...release, headers: { A: 'x' } }, { catalog: true }), /does not support/);
+  assert.equal(await strict.resolve({ ...release, source: 'homebrew' }, { catalog: true }), 'automatic');
+  assert.equal(await strict.resolve(release, { catalog: false }), 'automatic');
+  assert.equal(await make('').resolve(release, { catalog: true }), 'automatic');
+});

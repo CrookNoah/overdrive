@@ -18,7 +18,8 @@ const ask={gameId:game.id,releaseId:'pkg'};
 test('only a source TorBox can be given is flagged, and only with TorBox linked and on',async()=>{
   const flags=async options=>(await setup(options).call('catalog.game',{id:game.id})).value.releases.map(release=>release.asksDebrid);
   assert.deepEqual(await flags(),[true,true,undefined]);
-  assert.deepEqual(await flags({mode:'torbox'}),[true,true,undefined]);
+  assert.deepEqual(await flags({mode:'torbox'}),[true,true],'TorBox for every download lists nothing else');
+  assert.deepEqual(await flags({mode:'torbox',fetches:false}),[]);
   assert.deepEqual(await flags({mode:'off'}),[undefined,undefined,undefined]);
   assert.deepEqual(await flags({linked:''}),[undefined,undefined,undefined]);
 });
@@ -64,4 +65,13 @@ test('the protocol refuses other answers and keeps old requests as they were',()
   assert.deepEqual(command({method:'downloads.debrid',args:{...ask,url:'x'}}).args,ask);
   for(const bad of [{debrid:'other'},{rememberDebrid:true},{debrid:'none',rememberDebrid:'yes'}])assert.throws(()=>args(bad));
   assert.throws(()=>command({method:'downloads.debrid',args:{gameId:game.id}}));
+});
+
+test('with TorBox for every download, nothing starts any other way',async()=>{
+  for(const extra of [{},{debrid:'none',mode:'here'},{debrid:'torbox'}]) {
+    const yes=setup({mode:'torbox'});assert.equal((await yes.call('downloads.enqueue',start(extra))).ok,true);
+    assert.equal(yes.started[0][1].debrid,'torbox');
+    const no=setup({mode:'torbox',fetches:false});assert.equal((await no.call('downloads.enqueue',start(extra))).ok,false);
+    assert.deepEqual(no.started,[]);
+  }
 });

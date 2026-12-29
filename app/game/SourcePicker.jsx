@@ -111,13 +111,14 @@ import { Text, View, useIsFocused } from '@ps5-react/core';
       )
     ] });
   }
-  function SourcePicker({ title, releases, selected, submit, editions = [], current, onEdition, onClose, torboxIds = new Set(), preferTorbox = false }) {
-    const recommended = preferredRelease(releases, preferTorbox ? torboxIds : undefined);
-    const all = sourceSections(releases);
+  function SourcePicker({ title, releases, selected, submit, editions = [], current, onEdition, onClose, torboxIds = new Set(), torboxOnly = false }) {
+    const recommended = preferredRelease(releases, torboxOnly ? torboxIds : undefined, torboxOnly);
+    const all = sourceSections(releases, torboxOnly ? torboxIds : null);
     const matches = all.filter(section => section.group !== "dlc" && section.group !== "unavailable")
       .flatMap(section => section.items.filter(({ release }) => torboxIds.has(release.id)));
-    const [onlyTorbox, setOnlyTorbox] = useState(preferTorbox && matches.length > 0 && torboxIds.has(releases[selected]?.id));
-    const sections = onlyTorbox ? [{ group: "torbox", items: matches }] : all;
+    const [filtered, setOnlyTorbox] = useState(false);
+    const onlyTorbox = torboxOnly || filtered;
+    const sections = onlyTorbox ? [{ group: "torbox", items: matches }, ...torboxOnly ? all.filter(({ group }) => group === "dlc") : []].filter(({ items }) => items.length) : all;
     const count = (group) => sections.find((section) => section.group === group)?.items.length ?? 0;
     const [browser, setBrowser] = (0, useState)(() => !count("direct") && !count("page") || (releases[selected] && describeSource(releases[selected]).group === "browser"));
     const [revealed, setRevealed] = (0, useState)(false);
@@ -138,7 +139,7 @@ import { Text, View, useIsFocused } from '@ps5-react/core';
           }
         }
       ) : null,
-      matches.length > 0 ? <View onPress={() => { setOnlyTorbox(!onlyTorbox); setBrowser(true); }} style={{ position: "relative", padding: 18, borderRadius: 9, backgroundColor: "#212125", flexDirection: "row", alignItems: "center", gap: 12 }}>
+      !torboxOnly && matches.length > 0 ? <View onPress={() => { setOnlyTorbox(!onlyTorbox); setBrowser(true); }} style={{ position: "relative", padding: 18, borderRadius: 9, backgroundColor: "#212125", flexDirection: "row", alignItems: "center", gap: 12 }}>
         <FocusRing />
         <Icon name="torbox" size={20} color={colors.fg} />
         <Text style={{ fontFamily: "Inter-Regular", fontSize: 23, color: colors.fg }}>{onlyTorbox ? t2("sources.showAll") : t2("sources.showTorbox")}</Text>

@@ -31,7 +31,7 @@ import { ShimmerText } from '../ui/ShimmerText.jsx';
 import { Shine } from '../ui/Shine.jsx';
 import { EASE_OUT } from '../ui/ease.js';
 import { pkgMode } from '../state/pkg-mode.js';
-import { activeMode, debridFor, linkedDebrid, useTorboxSources } from '../state/debrid.js';
+import { activeMode, debridFor, linkedDebrid, torboxOnly, useTorboxSources } from '../state/debrid.js';
 import { DownloadFormats, FileSystem, Platform, Text, View, motion } from '@ps5-react/core';
 
   var WIDTH6 = 272;
@@ -66,17 +66,27 @@ import { DownloadFormats, FileSystem, Platform, Text, View, motion } from '@ps5-
         return !need2 || freeBytes(root2) >= need2 + MARGIN2;
       });
     });
-    const selected = manualSelection ?? preferredRelease(releases, torbox.prefer ? torbox.ids : undefined);
+    // In TorBox-only mode another source stays on screen only while its own download is in the queue.
+    const queued = (id) => {
+      try {
+        return downloadQueue().snapshot().some((job3) => job3.gameId === game.id && (job3.requestedId ?? job3.release.id) === id);
+      } catch {
+        return false;
+      }
+    };
+    const manual = manualSelection !== null && (!torbox.only || torbox.ids.has(releases[manualSelection]?.id) || queued(releases[manualSelection]?.id)) ? manualSelection : null;
+    const selected = manual ?? preferredRelease(releases, torbox.only ? torbox.ids : undefined, torbox.only);
     const release = releases[selected];
     const download = useDownload(game, release, roots[storage]);
     const { progress, restart, remove, deleteFromDisk, job: job2, error: error2 } = download;
     const free = useFreeSpace(roots, download.status, !job2);
     const need = spaceNeeded(release, roots[storage]);
     const lacking = download.status === "idle" && need && free[storage] !== null && free[storage] < need + MARGIN2;
+    const checking = torbox.pending && manual === null && !download.job;
     const stale = ["paused", "failed"].includes(download.status) && STALE_PARTIAL.test(cause(error2));
     // A PKG the PS5's Downloads took is theirs to install: "Installed" here said what had not happened.
     const streamedOut = job2?.state === "installed" && job2.streamed;
-    const status = lacking ? "no-space" : stale ? "stale" : streamedOut ? shownState(job2) : download.status;
+    const status = lacking ? "no-space" : stale ? "stale" : streamedOut ? shownState(job2) : checking ? "idle" : download.status;
     // A new download first shows what the chosen source is and how to use it (DownloadTipsDialog);
     // resuming, installing or pausing one already queued goes straight on.
     // A PKG goes to the PS5's own Downloads, in the background, or stays in Overdrive: the player says
@@ -94,6 +104,7 @@ import { DownloadFormats, FileSystem, Platform, Text, View, motion } from '@ps5-
     // then asked about as any other; the rest downloads in Overdrive. Any other source, and a console
     // with no service linked, goes on as if there were none.
     const asking = useRef(false);
+    const [noTorbox, setNoTorbox] = useState(null);
     const askDebrid = (options) => {
       if (!linkedDebrid().length) return tips(options);
       if (asking.current) return;
@@ -105,7 +116,8 @@ import { DownloadFormats, FileSystem, Platform, Text, View, motion } from '@ps5-
           if (Platform.OS === "ps5" && asksWhere(release)) startNew(chosen);
           else download.advance("here", chosen);
         };
-        if (!service) tips(normal);
+        if (!service && torboxOnly()) setNoTorbox(release?.id);
+        else if (!service) tips(normal);
         else if (activeMode() !== "ask") through();
         else onRequestDialog({ kind: "debrid", game, release, service, submit: (use, close) => {
           if (!use) return tips(normal);
@@ -139,7 +151,7 @@ import { DownloadFormats, FileSystem, Platform, Text, View, motion } from '@ps5-
     const { openEdition, focusLater, push } = useNavActions();
     const editions = editionsOf(game);
     const advance = () => {
-      if (torbox.pending && manualSelection === null && status === "idle") return;
+      if (checking) return;
       if (status !== "idle" || editions.length < 2) {
         begin();
         return;
@@ -188,13 +200,16 @@ import { DownloadFormats, FileSystem, Platform, Text, View, motion } from '@ps5-
     const installed = useMemo(() => release ? installedVersion(installedApps, releaseTitleId(game, release)) : null, [game.id, release?.id, download.status]);
     const installedLabel = installed ? versionLabel(installed.version) : "";
     const installedText = status !== "idle" || !installed ? null : installedLabel ? t2("installed.status", { version: installedLabel }) : t2("installed.statusNoVersion");
-    const stateText = torbox.pending && manualSelection === null && status === "idle" ? t2("sources.checkingTorbox") : installedText ?? (via ? `${state} \xB7 ${t2("download.via", { service: via })}` : state);
+    const stateText = checking ? t2("sources.checkingTorbox") : installedText ?? (via ? `${state} \xB7 ${t2("download.via", { service: via })}` : state);
     const refusal = refused && refused.releaseId === release?.id ? { title: t2("installed.title", { version: versionLabel(refused.version) }), action: t2("installed.uninstallFirst") } : null;
     const detail2 = sizeless ? t2("download.soFar", { size: formatBytes(job2?.written || 0) }) : line;
-    const problem = browser ? {
+    const torboxProblem = !torbox.only || job2 || checking ? null
+      : torbox.unreachable ? { title: t2("sources.torboxUnreachable"), action: t2("sources.torboxRetrying") }
+      : !release || noTorbox && noTorbox === release.id ? { title: t2("sources.noTorbox"), action: t2("sources.noTorboxAction") } : null;
+    const problem = torboxProblem ?? (browser ? {
       title: step ? t2("download.browser.partTitle", step) : t2("download.browser.title"),
       action: t2("download.browser.action")
-    } : error2 ? explainError(error2, Boolean(job2?.release.parts)) : refusal ?? (lacking ? { title: t2("download.noFit"), action: spaceAdvice(roots, free, storage, need) } : shadowMount || ["installed", "streamed", "expired"].includes(status) ? null : { title: t2("shadowMount.offTitle"), action: t2("shadowMount.offAction") });
+    } : error2 ? explainError(error2, Boolean(job2?.release.parts)) : refusal ?? (lacking ? { title: t2("download.noFit"), action: spaceAdvice(roots, free, storage, need) } : shadowMount || ["installed", "streamed", "expired"].includes(status) ? null : { title: t2("shadowMount.offTitle"), action: t2("shadowMount.offAction") }));
     const notice = job2?.message;
     const pick2 = (index) => {
       if (index !== selected && job2 && !written && ["awaiting-browser", "failed", "paused"].includes(job2.state)) downloadQueue().remove(job2.id);
@@ -208,7 +223,7 @@ import { DownloadFormats, FileSystem, Platform, Text, View, motion } from '@ps5-
       releases,
       selected,
       torboxIds: torbox.ids,
-      preferTorbox: torbox.prefer,
+      torboxOnly: torbox.only,
       submit: pick2,
       from,
       editions,
@@ -233,7 +248,7 @@ import { DownloadFormats, FileSystem, Platform, Text, View, motion } from '@ps5-
         onSelect: restart
       },
       removal,
-      releases.length > 1 ? {
+      (torbox.only ? torbox.ids.size > 0 : releases.length > 1) ? {
         icon: "list",
         label: t2("download.otherSource.label"),
         detail: t2("download.otherSource.detail"),
@@ -251,7 +266,7 @@ import { DownloadFormats, FileSystem, Platform, Text, View, motion } from '@ps5-
     const queueFocus = `download-queue:${game.id}`;
     const mainFocus = `download:${game.id}`;
     const disabled = DISABLED.includes(status);
-    const sourceChoice = releases.length > 1 || editions.length > 1;
+    const sourceChoice = (torbox.only ? torbox.ids.size : releases.length) > 1 || editions.length > 1;
     const chain = [
       mainFocus,
       choosing && release && sourceChoice && sourceFocus,

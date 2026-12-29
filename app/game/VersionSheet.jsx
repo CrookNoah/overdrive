@@ -6,6 +6,7 @@ import { Fragment, jsx, jsxs } from 'react/jsx-runtime';
 import { useMemo } from 'react';
 import { preferredRelease, sourceSections } from './sources.js';
 import { t } from '../i18n/core.js';
+import { useTorboxSources } from '../state/debrid.js';
 import { useLocale, useT } from '../i18n/index.js';
 import { formatBytes, formatSize } from '../state/size.js';
 import { FocusRing } from '../ui/FocusRing.jsx';
@@ -14,17 +15,18 @@ import { SideSheet } from '../ui/SideSheet.jsx';
 import { colors } from '../ui/colors.js';
 import { Text, View, useIsFocused } from '@ps5-react/core';
 
-  function summary2(edition2) {
+  function summary2(edition2, torbox) {
     const releases = edition2.releases || [];
-    const bytes = releases[preferredRelease(releases)]?.sizeBytes;
-    const sources = sourceSections(releases).filter(({ group }) => group !== "dlc" && group !== "unavailable").reduce((sum, { items }) => sum + items.length, 0);
-    return [bytes ? formatBytes(bytes) : edition2.sizeGb ? formatSize(edition2.sizeGb) : null, t("versions.sources", { count: sources })];
+    const bytes = releases[preferredRelease(releases, torbox.only ? torbox.ids : undefined, torbox.only)]?.sizeBytes;
+    const sources = sourceSections(releases, torbox.only ? torbox.ids : null).filter(({ group }) => group !== "dlc" && group !== "unavailable").reduce((sum, { items }) => sum + items.length, 0);
+    return [bytes ? formatBytes(bytes) : edition2.sizeGb ? formatSize(edition2.sizeGb) : null, torbox.only && (torbox.pending || torbox.unreachable) ? null : t("versions.sources", { count: sources })];
   }
   function VersionFace({ edition: edition2, here, twin, recommended }) {
     const t2 = useT();
     const { locale: locale2 } = useLocale();
     const focused = useIsFocused();
-    const facts = (0, useMemo)(() => summary2(edition2), [edition2, locale2]);
+    const torbox = useTorboxSources(edition2);
+    const facts = (0, useMemo)(() => summary2(edition2, torbox), [edition2, locale2, torbox.ids, torbox.only, torbox.pending, torbox.unreachable]);
     const detail2 = [...facts, here ? t2("versions.thisPage") : null].filter(Boolean).join(" \xB7 ");
     const name = t2("versions.name", { platform: edition2.platform.toUpperCase() });
     return /* @__PURE__ */ (0, jsxs)(Fragment, { children: [

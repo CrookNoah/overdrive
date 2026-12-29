@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { prefetchWhenSettled } from '../game/art.js';
 import { focusEnd, focusStart, latin, useLocale } from '../i18n/index.js';
 import { genreLabel, onCdn } from '../state/catalog.js';
-import { useTorboxSources } from "../state/debrid.js";
+import { useTorboxOnly, useTorboxSources } from "../state/debrid.js";
 import { isDlc } from "../game/sources.js";
 import { isPatchOnly } from "../state/release-sets.js";
 import { formatSize } from '../state/size.js';
@@ -99,6 +99,7 @@ import { Text, View, motion, transitions, useIsFocused } from '@ps5-react/core';
   function Body({ game, width, caption, detailed, deferArt }) {
     const { rtl } = useLocale();
     const focused = useIsFocused();
+    const torboxOnly = useTorboxOnly();
     const box = boxOf(width, detailed);
     return /* @__PURE__ */ (0, jsxs)(Fragment, { children: [
       /* @__PURE__ */ (0, jsxs)(
@@ -112,7 +113,7 @@ import { Text, View, motion, transitions, useIsFocused } from '@ps5-react/core';
             /* @__PURE__ */ (0, jsx)(Cover, { game, style: box.cover, defer: deferArt }),
             /* @__PURE__ */ (0, jsx)(InstalledBadge, { titleId: game.titleId || game.id }),
             /* @__PURE__ */ (0, jsx)(WishBadge, { id: game.id }),
-            onCdn(game) ? /* @__PURE__ */ (0, jsx)(CdnMark, {}) : null,
+            onCdn(game) && !torboxOnly ? /* @__PURE__ */ (0, jsx)(CdnMark, {}) : null,
             /* @__PURE__ */ (0, jsx)(CardFocus, { focused, width, height: box.height, platforms: game.platforms }),
             <TorboxBadge game={game} defer={deferArt} />
           ]

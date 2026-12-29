@@ -10,6 +10,8 @@ import { createSourceResolver } from './download-sources.js';
 import { createCatalogTorboxResolver } from './catalog-torbox.js';
 import { createCatalogDebridResolver } from './catalog-debrid.js';
 import { createDebridHosts } from './debrid-hosts.js';
+import { hostStore } from './debrid-store.js';
+import { torboxOnly } from './debrid.js';
 import { connectionLimit } from './connection-limit.js';
 import { torbox, services } from './download-services.js';
 import { createMockDownloadQueue } from './mock-download-queue.js';
@@ -25,7 +27,7 @@ import { serviceAvailable,serviceClient,createServiceQueue } from './remote-serv
   var stateDir = Platform.OS === "ps5" ? `${titleDir()}/queue` : void 0;
   // The way the player chose for each download, over the automatic conversion of a job with no choice.
   var debridSources = (direct) => createCatalogDebridResolver({
-    http: Http, getSettings: services, hosts: createDebridHosts({ http: Http }), direct,
+    http: Http, getSettings: services, hosts: createDebridHosts({ http: Http, store: hostStore }), direct, only: () => torboxOnly() ? "torbox" : "",
     automatic: createCatalogTorboxResolver({ http: Http, getKey: torbox, fallback: direct })
   });
   var downloadQueue = () => instance ?? (instance = serviceAvailable() ? createServiceQueue(serviceClient()) : mocked() ? createMockDownloadQueue() : createDownloadQueue({

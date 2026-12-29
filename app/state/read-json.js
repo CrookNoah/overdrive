@@ -30,6 +30,7 @@
   var isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
   var SAVED_FILES = {
     "settings.json": isRecord,
+    "debrid-hosts.json": isRecord,
     "wishlist.json": isStringList,
     "recent.json": isStringList,
     "searches.json": isStringList

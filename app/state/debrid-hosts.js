@@ -23,22 +23,52 @@ import { webURL } from './download-sources.js';
     return source?.browserUrl || source?.url || "";
   }
 
-  function createDebridHosts({ http, now = Date.now }) {
+  // `store` ({ read, write }) keeps the last good list between runs, so an unreachable service does
+  // not hide every source it supports.
+  function createDebridHosts({ http, now = Date.now, store = null }) {
     const lists = {};
     const pending = {};
-    async function list(service, signal) {
-      const known = lists[service];
-      if (known && now() < known.until) return known.rows;
-      // Cards can check many releases at once. Share the public host-list request.
-      if (signal) return fetchList(service, signal);
-      if (!pending[service]) pending[service] = fetchList(service).finally(() => delete pending[service]);
+    const retryAt = {};
+    const usable = (rows) => Array.isArray(rows) && rows.length > 0 && rows.every((row) => row && Array.isArray(row.domains));
+    function known(service) {
+      if (!(service in lists)) {
+        let rows = null;
+        try {
+          rows = store?.read()?.[service];
+        } catch {
+        }
+        // Expired already: it is used at once and refreshed behind.
+        lists[service] = usable(rows) ? { rows, until: 0 } : null;
+      }
+      return lists[service];
+    }
+    function refresh(service) {
+      if (!pending[service]) pending[service] = fetchList(service).catch((error) => {
+        retryAt[service] = now() + 30e3;
+        throw error;
+      }).finally(() => delete pending[service]);
       return pending[service];
+    }
+    async function list(service, signal) {
+      const saved = known(service);
+      if (saved && now() < saved.until) return saved.rows;
+      if (saved) {
+        if (now() >= (retryAt[service] ?? 0)) refresh(service).catch(() => {});
+        return saved.rows;
+      }
+      // Cards can check many releases at once. Share the public host-list request.
+      return signal ? fetchList(service, signal) : refresh(service);
     }
     async function fetchList(service, signal) {
       const response = await http.request(URLS[service], { signal, maxBytes: 1024 * 1024 });
       if (response.status < 200 || response.status >= 300) throw new Error(`HTTP ${response.status}`);
       const rows = READ[service](JSON.parse(await response.text()));
+      if (!usable(rows)) throw new Error("Empty host list");
       lists[service] = { rows, until: now() + TTL };
+      try {
+        store?.write({ [service]: rows });
+      } catch {
+      }
       return rows;
     }
 
@@ -66,7 +96,9 @@ import { webURL } from './download-sources.js';
         return { state: host ? "unknown" : "no", host };
       }
     }
-    return { check };
+    /** Whether a list is at hand, fresh or saved: without one, "not supported" is only "not known". */
+    const ready = (service) => Boolean(known(service));
+    return { check, ready, load: (service) => list(service) };
   }
 
 export { createDebridHosts, DEBRID, DEBRID_NAMES, debridURL };

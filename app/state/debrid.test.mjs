@@ -32,3 +32,38 @@ test('parallel compatibility checks share a single public host-list request', as
   assert.ok(results.every(result => result.state === 'yes'));
   assert.equal(requests, 1);
 });
+
+test('the last good list is kept, used while TorBox is unreachable, and refreshed behind', async () => {
+  let saved = {}, time = 0, up = true, requests = 0;
+  const store = {read: () => saved, write: lists => { saved = lists; }};
+  const http = {request: async () => {
+    requests++;
+    if (!up) throw new Error('Timeout was reached');
+    return {status: 200, text: async () => LIST};
+  }};
+  const make = () => createDebridHosts({http, store, now: () => time});
+  const first = make();
+  assert.equal(first.ready('torbox'), false);
+  assert.equal((await first.check('torbox', 'https://vikingfile.com/f/x', 1)).state, 'yes');
+  up = false;
+  const restarted = make();
+  assert.equal(restarted.ready('torbox'), true);
+  assert.equal((await restarted.check('torbox', 'https://vikingfile.com/f/x', 1)).state, 'yes');
+  assert.equal((await restarted.check('torbox', 'https://filekeeper.net/x', 1)).state, 'no');
+  await new Promise(resolve => setTimeout(resolve, 5));
+  const before = requests;
+  await restarted.check('torbox', 'https://vikingfile.com/f/x', 1);
+  assert.equal(requests, before, 'waits before asking again');
+  time = 31e3; up = true;
+  await restarted.check('torbox', 'https://vikingfile.com/f/x', 1);
+  assert.equal(requests, before + 1);
+});
+
+test('a list that was never read, or is damaged, is not ready', async () => {
+  const http = {request: async () => { throw new Error('offline'); }};
+  for (const read of [() => [], () => ({torbox: 'x'}), () => ({torbox: [null]}), () => { throw new Error('disk'); }]) {
+    const service = createDebridHosts({http, store: {read, write() {}}});
+    assert.equal(service.ready('torbox'), false);
+    assert.equal((await service.check('torbox', 'https://vikingfile.com/f/x', 1)).state, 'unknown');
+  }
+});

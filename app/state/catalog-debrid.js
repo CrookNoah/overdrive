@@ -10,7 +10,7 @@ import { webURL } from './download-sources.js';
 
   var VIA = { torbox: "viaTorbox" };
 
-  function createCatalogDebridResolver({ http, getSettings, hosts, automatic, direct, log = (message) => console.log(message),
+  function createCatalogDebridResolver({ http, getSettings, hosts, automatic, direct, only = () => "", log = (message) => console.log(message),
     clients = {
       torbox: (settings) => createTorbox({ http, key: settings.torbox })
     } }) {
@@ -26,9 +26,13 @@ import { webURL } from './download-sources.js';
     async function resolve(release, context = {}) {
       const file = cloudFile(release.url);
       if (file) return fromCloud(file, context);
-      const service = context.debrid;
+      const forced = !context.debrid && context.catalog && !context.directURL && release.source !== "homebrew" ? only() : "";
+      // With TorBox chosen for everything, a catalog game started elsewhere (Overdrive Link) carries no
+      // choice, and must not fall back to the source either.
+      const service = context.debrid || forced;
       if (!service || !context.catalog) return automatic.resolve(release, context);
       const url = debridURL(release);
+      if (forced && !url) throw new Error(`${DEBRID_NAMES[forced]} does not support this source.`);
       if (service === "none" || context.directURL || !url) return direct.resolve(release, context);
       const name = DEBRID_NAMES[service];
       if (!name) throw new Error("Unknown debrid service.");

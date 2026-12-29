@@ -150,3 +150,21 @@ test('TorBox badges use only confirmed, eligible provided sources', async () => 
   assert.equal(activeMode('torbox', {}), 'ask');
   assert.equal(activeMode('off', {torbox: 'linked'}), 'off');
 });
+
+test('TorBox-only mode never picks or lists another source', async () => {
+  const {torboxOnly} = await import('../state/debrid.js');
+  const other = {...source('Archive.org', 'https://archive.org/download/item/game.7z'), id: 'other'};
+  const box = {...source('Mirror', 'https://mirror.example.org/file.zip'), id: 'box'};
+  const ids = new Set(['box']);
+  assert.equal(preferredRelease([other, box], ids, true), 1);
+  assert.equal(preferredRelease([other], ids, true), -1);
+  assert.equal(preferredRelease([other], new Set(), true), -1);
+  assert.equal(preferredRelease([other], undefined, true), -1);
+  const listed = sourceSections([other, box], ids).flatMap(({items}) => items.map(({release}) => release.id));
+  assert.deepEqual(listed, ['box']);
+  assert.deepEqual(sourceSections([other, box], new Set()), []);
+  assert.equal(sourceSections([other, box]).flatMap(({items}) => items).length, 2);
+  assert.equal(torboxOnly('torbox', {torbox: 'linked'}), true);
+  assert.equal(torboxOnly('torbox', {}), false);
+  assert.equal(torboxOnly('ask', {torbox: 'linked'}), false);
+});

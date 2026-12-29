@@ -21,6 +21,10 @@ export function createDispatcher({queue,listGames,getGame,editionsOf=game=>[game
       speed:j.bytesPerSecond||j.progress?.bytesPerSecond||0,
       needsBrowser:j.state==='awaiting-browser',captureState:j.captureState,streamed:j.state==='installed'&&j.streamed===true,link:linkOf(j),
       needsConfirmation:j.captureState==='confirm',capturedFile:j.captureFile}))});
+  // TorBox chosen for every download: the page lists and starts nothing else, as in the app. A homebrew
+  // app comes from its developer, not from a file host.
+  const torboxOnly=game=>!game.homebrew&&debrid.mode()==='torbox'&&debrid.linked()==='torbox';
+  const viaTorbox=async release=>!release.parts&&await debrid.serviceFor(release)==='torbox';
   async function execute(value) {
     const {method,args:a}=command(value);
     if(method==='catalog.home')return catalogueHome(listGames());
@@ -29,7 +33,8 @@ export function createDispatcher({queue,listGames,getGame,editionsOf=game=>[game
     }
     if(method==='catalog.game') {
       const game=getGame(a.id);if(!game)throw new Error('Game unavailable.');
-      const releases=availableReleases(game);
+      let releases=availableReleases(game);
+      if(torboxOnly(game)){const via=await Promise.all(releases.map(viaTorbox));releases=releases.filter((_,index)=>via[index]);}
       // Asked as in the app: not once an answer was remembered for every PKG.
       const ask=pkgMode()==='ask';
       const service=!game.homebrew&&debrid.linked(),through=service&&debrid.mode()!=='off';
@@ -54,11 +59,13 @@ export function createDispatcher({queue,listGames,getGame,editionsOf=game=>[game
       const finished=['installed','downloaded','file-downloaded','extracted','installer-required','extraction-required','cancelled'];
       const existing=queue.snapshot().find(job=>job.gameId===game.id&&!finished.includes(job.state));
       if(existing)return {id:existing.id};
+      const only=torboxOnly(game);
+      if(only&&!await viaTorbox(release))throw new Error('TorBox cannot fetch this source, and only TorBox downloads are on.');
       const streamMode=a.mode||{overdrive:'here',console:'console'}[pkgMode()];
       if(a.debrid==='torbox'&&debrid.linked()!=='torbox')throw new Error('TorBox is not linked to this console any more.');
       // Only a PKG can go to the PS5's Downloads, and only when that was answered: a page from before the
       // question came after TorBox's too sends no answer, and meant Overdrive.
-      const options=a.debrid==='torbox'?{streamMode:asksWhere(release)&&streamMode||'here',debrid:'torbox'}:{streamMode,...(a.debrid==='none'||debridMode()==='off'?{debrid:'none'}:{})};
+      const options=only||a.debrid==='torbox'?{streamMode:asksWhere(release)&&streamMode||'here',debrid:'torbox'}:{streamMode,...(a.debrid==='none'||debridMode()==='off'?{debrid:'none'}:{})};
       const id=queue.enqueue(game,release,a.root,options);
       if(a.rememberDebrid)debrid.setMode(a.debrid==='none'?'off':a.debrid);
       if(a.remember)setPkgMode(a.mode==='here'?'overdrive':'console');
