@@ -7,6 +7,9 @@ import { useEffect, useRef, useState } from 'react';
 import { prefetchWhenSettled } from '../game/art.js';
 import { focusEnd, focusStart, latin, useLocale } from '../i18n/index.js';
 import { genreLabel, onCdn } from '../state/catalog.js';
+import { useTorboxSources } from "../state/debrid.js";
+import { isDlc } from "../game/sources.js";
+import { isPatchOnly } from "../state/release-sets.js";
 import { formatSize } from '../state/size.js';
 import { useStoreActions, useWishlist } from '../state/store.jsx';
 import { CardFocus } from './CardFocus.jsx';
@@ -86,6 +89,13 @@ import { Text, View, motion, transitions, useIsFocused } from '@ps5-react/core';
       ] })
     ] });
   }
+  function TorboxBadge({ game, defer }) {
+    const { ids } = useTorboxSources(game, !defer);
+    if (!ids.size || !game.releases.some(release => ids.has(release.id) && !isDlc(release) && !isPatchOnly(release))) return null;
+    return <View pointerEvents="none" style={{ position: "absolute", bottom: 12, right: 12, backgroundColor: "#146b61", borderRadius: 5, paddingHorizontal: 8, paddingVertical: 3 }}>
+      <Text style={{ fontFamily: "Inter-Regular", fontSize: 18, fontWeight: 600, color: "#ffffff" }}>TorBox</Text>
+    </View>;
+  }
   function Body({ game, width, caption, detailed, deferArt }) {
     const { rtl } = useLocale();
     const focused = useIsFocused();
@@ -103,7 +113,8 @@ import { Text, View, motion, transitions, useIsFocused } from '@ps5-react/core';
             /* @__PURE__ */ (0, jsx)(InstalledBadge, { titleId: game.titleId || game.id }),
             /* @__PURE__ */ (0, jsx)(WishBadge, { id: game.id }),
             onCdn(game) ? /* @__PURE__ */ (0, jsx)(CdnMark, {}) : null,
-            /* @__PURE__ */ (0, jsx)(CardFocus, { focused, width, height: box.height, platforms: game.platforms })
+            /* @__PURE__ */ (0, jsx)(CardFocus, { focused, width, height: box.height, platforms: game.platforms }),
+            <TorboxBadge game={game} defer={deferArt} />
           ]
         }
       ),
@@ -174,4 +185,4 @@ import { Text, View, motion, transitions, useIsFocused } from '@ps5-react/core';
     );
   }
 
-export { DETAILED_CAPTION, GameCard, useFavoriteAction };
+export { DETAILED_CAPTION, GameCard, TorboxBadge, useFavoriteAction };

@@ -31,7 +31,7 @@ import { ShimmerText } from '../ui/ShimmerText.jsx';
 import { Shine } from '../ui/Shine.jsx';
 import { EASE_OUT } from '../ui/ease.js';
 import { pkgMode } from '../state/pkg-mode.js';
-import { activeMode, debridFor, linkedDebrid } from '../state/debrid.js';
+import { activeMode, debridFor, linkedDebrid, useTorboxSources } from '../state/debrid.js';
 import { DownloadFormats, FileSystem, Platform, Text, View, motion } from '@ps5-react/core';
 
   var WIDTH6 = 272;
@@ -41,14 +41,15 @@ import { DownloadFormats, FileSystem, Platform, Text, View, motion } from '@ps5-
   function DownloadButton({ game, start, onDownloaded, nextDown, onRequestDialog }) {
     const t2 = useT();
     const releases = game.releases || [];
-    const [selected, setSelected] = (0, useState)(() => {
+    const torbox = useTorboxSources(game);
+    const [manualSelection, setSelected] = (0, useState)(() => {
       let jobs = [];
       try {
         jobs = downloadQueue().snapshot().filter((job3) => job3.gameId === game.id);
       } catch {
       }
       const owned2 = jobs.map((job3) => releases.findIndex((release2) => release2.id === (job3.requestedId ?? job3.release.id))).find((index) => index >= 0);
-      return owned2 ?? preferredRelease(releases);
+      return owned2 ?? null;
     });
     const [roots] = (0, useState)(() => {
       try {
@@ -65,6 +66,7 @@ import { DownloadFormats, FileSystem, Platform, Text, View, motion } from '@ps5-
         return !need2 || freeBytes(root2) >= need2 + MARGIN2;
       });
     });
+    const selected = manualSelection ?? preferredRelease(releases, torbox.prefer ? torbox.ids : undefined);
     const release = releases[selected];
     const download = useDownload(game, release, roots[storage]);
     const { progress, restart, remove, deleteFromDisk, job: job2, error: error2 } = download;
@@ -137,6 +139,7 @@ import { DownloadFormats, FileSystem, Platform, Text, View, motion } from '@ps5-
     const { openEdition, focusLater, push } = useNavActions();
     const editions = editionsOf(game);
     const advance = () => {
+      if (torbox.pending && manualSelection === null && status === "idle") return;
       if (status !== "idle" || editions.length < 2) {
         begin();
         return;
@@ -152,15 +155,16 @@ import { DownloadFormats, FileSystem, Platform, Text, View, motion } from '@ps5-
         }
       });
     };
+    const autoStarted = useRef(false);
     const latest2 = (0, useRef)(null);
     latest2.current = { status, begin };
     (0, useEffect)(() => {
-      if (!start) return void 0;
+      if (!start || torbox.pending || autoStarted.current) return void 0;
       const id = setTimeout(() => {
-        if (latest2.current.status === "idle") latest2.current.begin();
+        if (latest2.current.status === "idle") { autoStarted.current = true; latest2.current.begin(); }
       }, 0);
       return () => clearTimeout(id);
-    }, []);
+    }, [torbox.pending]);
     const shadowMount = useShadowMount(DownloadFormats.images.includes(release?.format));
     const browser = status === "awaiting-browser";
     const step = job2?.parts ? { part: job2.partIndex + 1, parts: job2.parts.length } : null;
@@ -184,7 +188,7 @@ import { DownloadFormats, FileSystem, Platform, Text, View, motion } from '@ps5-
     const installed = useMemo(() => release ? installedVersion(installedApps, releaseTitleId(game, release)) : null, [game.id, release?.id, download.status]);
     const installedLabel = installed ? versionLabel(installed.version) : "";
     const installedText = status !== "idle" || !installed ? null : installedLabel ? t2("installed.status", { version: installedLabel }) : t2("installed.statusNoVersion");
-    const stateText = installedText ?? (via ? `${state} \xB7 ${t2("download.via", { service: via })}` : state);
+    const stateText = torbox.pending && manualSelection === null && status === "idle" ? t2("sources.checkingTorbox") : installedText ?? (via ? `${state} \xB7 ${t2("download.via", { service: via })}` : state);
     const refusal = refused && refused.releaseId === release?.id ? { title: t2("installed.title", { version: versionLabel(refused.version) }), action: t2("installed.uninstallFirst") } : null;
     const detail2 = sizeless ? t2("download.soFar", { size: formatBytes(job2?.written || 0) }) : line;
     const problem = browser ? {
@@ -196,17 +200,22 @@ import { DownloadFormats, FileSystem, Platform, Text, View, motion } from '@ps5-
       if (index !== selected && job2 && !written && ["awaiting-browser", "failed", "paused"].includes(job2.state)) downloadQueue().remove(job2.id);
       setSelected(index);
     };
-    const chooseSource = (from) => onRequestDialog({
+    const chooseSource = (from) => {
+      if (torbox.pending) return;
+      onRequestDialog({
       kind: "source",
       title: game.title,
       releases,
       selected,
+      torboxIds: torbox.ids,
+      preferTorbox: torbox.prefer,
       submit: pick2,
       from,
       editions,
       current: game.id,
       onEdition: (id) => openEdition(id)
-    });
+      });
+    };
     const saved = job2?.written ? formatBytes(job2.written) : null;
     const removal = { icon: "x", label: t2("download.remove.label"), detail: t2("download.remove.detail"), onSelect: remove };
     const deletion = job2 && {
@@ -306,11 +315,11 @@ import { DownloadFormats, FileSystem, Platform, Text, View, motion } from '@ps5-
           focusKey: sourceFocus,
           nextFocusDown: after(sourceFocus),
           onPress: sourceChoice ? () => chooseSource(sourceFocus) : null,
-          magic: isOverdriveCdn(release.provider) ? {
+          magic: !torbox.ids.has(release.id) && isOverdriveCdn(release.provider) ? {
             name: release.provider,
             detail: [t2("sources.cdnFastest"), release.sizeBytes && formatBytes(release.sizeBytes)].filter(Boolean).join(" \xB7 ")
           } : null,
-          text: [t2("download.source", { source: release.provider }), release.sizeBytes && formatBytes(release.sizeBytes)].filter(Boolean).join(" \xB7 ")
+          text: [t2("download.source", { source: torbox.ids.has(release.id) ? `TorBox · ${release.provider}` : release.provider }), release.sizeBytes && formatBytes(release.sizeBytes)].filter(Boolean).join(" \xB7 ")
         }
       ) : null,
       !job2 ? /* @__PURE__ */ (0, jsx)(

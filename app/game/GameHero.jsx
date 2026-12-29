@@ -14,6 +14,7 @@ import { genreLabel, listedId } from '../state/catalog.js';
 import { useStoreActions, useWishlist } from '../state/store.jsx';
 import { Button2 } from '../ui/Button.jsx';
 import { Cover } from '../ui/Cover.jsx';
+import { TorboxBadge } from '../ui/GameCard.jsx';
 import { GameLogo } from '../ui/GameLogo.jsx';
 import { WishHeart } from '../ui/WishHeart.jsx';
 import { EASE_OUT } from '../ui/ease.js';
@@ -68,7 +69,7 @@ import { Image, Text, View, motion } from '@ps5-react/core';
       /* @__PURE__ */ (0, jsxs)(View, { style: { paddingHorizontal: 48, paddingTop: 36, paddingBottom: 72 }, children: [
         /* @__PURE__ */ (0, jsx)(BackLink, { onPress: onBack }),
         /* @__PURE__ */ (0, jsxs)(View, { style: { marginTop: 60, flexDirection: "row", alignItems: "flex-end", gap: 60 }, children: [
-          /* @__PURE__ */ (0, jsx)(View, { style: { width: 288, height: 384, overflow: "hidden", borderRadius: 12, backgroundColor: "#17171a" }, children: /* @__PURE__ */ (0, jsx)(Cover, { game, style: COVER }) }),
+          /* @__PURE__ */ (0, jsx)(View, { style: { width: 288, height: 384, overflow: "hidden", borderRadius: 12, backgroundColor: "#17171a" }, children: [/* @__PURE__ */ (0, jsx)(Cover, { game, style: COVER }), <TorboxBadge game={game} />] }),
           /* @__PURE__ */ (0, jsxs)(motion.View, { variants: column, initial: "hidden", animate: "show", style: { flex: 1 }, children: [
             /* @__PURE__ */ (0, jsx)(motion.View, { variants: rise, style: { marginBottom: 24 }, children: /* @__PURE__ */ (0, jsx)(GameLogo, { game, width: LOGO.width, height: LOGO.height }) }),
             /* @__PURE__ */ (0, jsx)(Meta, { game }),

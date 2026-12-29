@@ -19,3 +19,16 @@ test('only a source on a working host and within its limit is offered to TorBox'
   assert.equal(await state('https://down.example/x', 1e9), 'offline');
   assert.equal(await state('https://vikingfile.com/f/x', 1e9, { status: 503, text: async () => '' }), 'unknown');
 });
+
+test('parallel compatibility checks share a single public host-list request', async () => {
+  let requests = 0;
+  const service = createDebridHosts({http: {request: async () => {
+    requests++;
+    await new Promise(resolve => setTimeout(resolve, 5));
+    return {status: 200, text: async () => LIST};
+  }}});
+  const results = await Promise.all(Array.from({length: 30}, () =>
+    service.check('torbox', 'https://vikingfile.com/f/example', 100)));
+  assert.ok(results.every(result => result.state === 'yes'));
+  assert.equal(requests, 1);
+});

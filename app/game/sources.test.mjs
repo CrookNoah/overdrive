@@ -119,3 +119,34 @@ test('with an account the stored refusal no longer hides the source', () => {
   assert.equal(describeSource(release).group, 'direct');
   assert.equal(describeSource(release).reason, null);
 });
+
+test('TorBox preference preserves the normal fallback and excludes incomplete defaults', () => {
+  const direct = source('Direct', 'https://assets.example.org/file.zip');
+  const compatible = source('Mirror', 'https://mirror.example.org/file.zip');
+  const refused = {...compatible, id: 'refused', unavailableReason: 'Unavailable'};
+  const dlc = {...compatible, id: 'dlc', label: 'DLC'};
+  const releases = [direct, compatible, refused, dlc];
+  assert.equal(preferredRelease(releases), 0);
+  assert.equal(preferredRelease(releases, new Set(['Mirror', 'refused', 'dlc'])), 1);
+  assert.equal(preferredRelease(releases, new Set(['refused', 'dlc'])), 0);
+  assert.equal(preferredRelease(releases, new Set()), 0);
+});
+
+test('TorBox badges use only confirmed, eligible provided sources', async () => {
+  const {torboxSources, activeMode} = await import('../state/debrid.js');
+  const {debridMode} = await import('../state/debrid-mode.js');
+  const good = source('Mirror', 'https://mirror.example.org/file.zip');
+  const bad = {...good, id: 'unavailable', unavailableReason: 'Offline'};
+  const unsupported = {...good, id: 'unsupported'};
+  const split = {...good, id: 'split', parts: [{sources: [good]}]};
+  const seen = [];
+  const ids = await torboxSources([good, bad, unsupported, split], async release => {
+    seen.push(release.id);
+    return release.id === good.id ? 'torbox' : '';
+  });
+  assert.deepEqual([...ids], [good.id]);
+  assert.deepEqual(seen, [good.id, 'unsupported']);
+  assert.equal(debridMode(), 'torbox');
+  assert.equal(activeMode('torbox', {}), 'ask');
+  assert.equal(activeMode('off', {torbox: 'linked'}), 'off');
+});

@@ -16,6 +16,7 @@ import { colors } from '../ui/colors.js';
 import { Text, View, useIsFocused } from '@ps5-react/core';
 
   var SECTION = {
+    torbox: { title: "TorBox", icon: "torbox" },
     direct: { title: "sources.section.direct", icon: "download" },
     page: { title: "sources.section.page", icon: "download", note: "sources.section.pageNote" },
     browser: { title: "sources.section.browser", icon: "external" },
@@ -41,7 +42,7 @@ import { Text, View, useIsFocused } from '@ps5-react/core';
       cdn ? /* @__PURE__ */ (0, jsx)(CdnSpark, { size: 18 }) : /* @__PURE__ */ (0, jsx)(Icon, { name: icon, size: 18, color: ink2 }),
       /* @__PURE__ */ (0, jsxs)(View, { style: { flex: 1, gap: 3 }, children: [
         /* @__PURE__ */ (0, jsxs)(View, { style: { flexDirection: "row", alignItems: "center", gap: 12 }, children: [
-          /* @__PURE__ */ (0, jsx)(Text, { style: { fontFamily: "Inter-Regular", fontSize: 23, fontWeight: 600, color: "#f2f2f3" }, children: name }),
+          /* @__PURE__ */ (0, jsx)(Text, { style: { fontFamily: "Inter-Regular", fontSize: 23, fontWeight: 600, color: "#f2f2f3", flexShrink: 1, numberOfLines: 1, ellipsizeMode: "tail" }, children: name }),
           platform ? /* @__PURE__ */ (0, jsx)(PlatformBadge, { platforms: [platform], scale: 0.8 }) : null,
           recommended ? /* @__PURE__ */ (0, jsx)(View, { style: { borderRadius: 3, backgroundColor: "#f2f2f3", paddingHorizontal: 9, paddingVertical: 2 }, children: /* @__PURE__ */ (0, jsx)(Text, { style: { fontFamily: "Inter-Regular", fontSize: 18, fontWeight: 600, color: "#000000", lineHeight: 24 }, children: t2("sources.recommended") }) }) : null
         ] }),
@@ -52,7 +53,7 @@ import { Text, View, useIsFocused } from '@ps5-react/core';
       /* @__PURE__ */ (0, jsx)(View, { style: { width: 27, alignItems: "flex-end" }, children: current ? /* @__PURE__ */ (0, jsx)(Icon, { name: "check", size: 18, color: colors.fg }) : null })
     ] });
   }
-  function Section2({ group, items, selected, recommended, revealed, onPick }) {
+  function Section2({ group, items, selected, recommended, revealed, onPick, torboxIds }) {
     const t2 = useT();
     const { title, icon, note } = SECTION[group];
     return /* @__PURE__ */ (0, jsxs)(View, { style: { gap: 6 }, children: [
@@ -66,7 +67,7 @@ import { Text, View, useIsFocused } from '@ps5-react/core';
           RowFace,
           {
             icon,
-            name,
+            name: torboxIds?.has(release.id) ? `TorBox · ${name}` : name,
             detail: detail2,
             size,
             status,
@@ -110,11 +111,15 @@ import { Text, View, useIsFocused } from '@ps5-react/core';
       )
     ] });
   }
-  function SourcePicker({ title, releases, selected, submit, editions = [], current, onEdition, onClose }) {
-    const recommended = preferredRelease(releases);
-    const sections = sourceSections(releases);
+  function SourcePicker({ title, releases, selected, submit, editions = [], current, onEdition, onClose, torboxIds = new Set(), preferTorbox = false }) {
+    const recommended = preferredRelease(releases, preferTorbox ? torboxIds : undefined);
+    const all = sourceSections(releases);
+    const matches = all.filter(section => section.group !== "dlc" && section.group !== "unavailable")
+      .flatMap(section => section.items.filter(({ release }) => torboxIds.has(release.id)));
+    const [onlyTorbox, setOnlyTorbox] = useState(preferTorbox && matches.length > 0 && torboxIds.has(releases[selected]?.id));
+    const sections = onlyTorbox ? [{ group: "torbox", items: matches }] : all;
     const count = (group) => sections.find((section) => section.group === group)?.items.length ?? 0;
-    const [browser, setBrowser] = (0, useState)(() => !count("direct") && !count("page") || describeSource(releases[selected]).group === "browser");
+    const [browser, setBrowser] = (0, useState)(() => !count("direct") && !count("page") || (releases[selected] && describeSource(releases[selected]).group === "browser"));
     const [revealed, setRevealed] = (0, useState)(false);
     const pick2 = (index) => {
       submit(index);
@@ -133,7 +138,13 @@ import { Text, View, useIsFocused } from '@ps5-react/core';
           }
         }
       ) : null,
-      sections.filter(({ group }) => group === "direct" || group === "page" || browser && group === "browser").map(
+      matches.length > 0 ? <View onPress={() => { setOnlyTorbox(!onlyTorbox); setBrowser(true); }} style={{ position: "relative", padding: 18, borderRadius: 9, backgroundColor: "#212125", flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <FocusRing />
+        <Icon name="torbox" size={20} color={colors.fg} />
+        <Text style={{ fontFamily: "Inter-Regular", fontSize: 23, color: colors.fg }}>{onlyTorbox ? t2("sources.showAll") : t2("sources.showTorbox")}</Text>
+        <Icon name="chevronRight" size={18} color={colors.muted} />
+      </View> : null,
+      sections.filter(({ group }) => group === "torbox" || group === "direct" || group === "page" || browser && group === "browser").map(
         ({ group, items }) => /* @__PURE__ */ (0, jsx)(
           Section2,
           {
@@ -141,8 +152,9 @@ import { Text, View, useIsFocused } from '@ps5-react/core';
             items,
             selected,
             recommended,
-            revealed: revealed && group === "browser",
-            onPick: pick2
+            revealed: revealed && group === "browser" || group === "torbox" && !items.some(item => item.index === selected),
+            onPick: pick2,
+            torboxIds
           },
           group
         )

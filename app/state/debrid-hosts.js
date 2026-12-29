@@ -25,9 +25,16 @@ import { webURL } from './download-sources.js';
 
   function createDebridHosts({ http, now = Date.now }) {
     const lists = {};
+    const pending = {};
     async function list(service, signal) {
       const known = lists[service];
       if (known && now() < known.until) return known.rows;
+      // Cards can check many releases at once. Share the public host-list request.
+      if (signal) return fetchList(service, signal);
+      if (!pending[service]) pending[service] = fetchList(service).finally(() => delete pending[service]);
+      return pending[service];
+    }
+    async function fetchList(service, signal) {
       const response = await http.request(URLS[service], { signal, maxBytes: 1024 * 1024 });
       if (response.status < 200 || response.status >= 300) throw new Error(`HTTP ${response.status}`);
       const rows = READ[service](JSON.parse(await response.text()));
