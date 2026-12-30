@@ -75,7 +75,7 @@ export function RemoteSetup({onClose}) {
           jsx(Text,{style:{...text,fontSize:46,lineHeight:58,fontWeight:600,letterSpacing:-1.2},children:'Connect a device'}),
           jsx(Text,{style:{...text,width:800,color:colors.muted,marginTop:4,marginBottom:36},children:'Browse your library and manage downloads from your phone or computer.'}),
           jsxs(View,{style:{gap:28,marginBottom:36},children:[
-            jsx(Step,{number:'1',title:'Open Overdrive on your device.',description:'Scan the QR code or go to overdriveps5.dev/connect.'}),
+            jsx(Step,{number:'1',title:'Open Overdrive on your device.',description:'Open Crook Remote on your phone and enter the code.'}),
             jsx(Step,{number:'2',title:'Enter the code on your device.',description:'Your device connects automatically. No confirmation is needed here.'})
           ]}),
           !available?jsx(Text,{style:{...text,fontSize:22,color:colors.warn},children:'Browser access is not available in this build.'}):null,

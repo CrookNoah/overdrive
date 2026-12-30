@@ -1481,7 +1481,10 @@ import { VIKING_PAGE_PREFIX, VIKING_PREFIX, describeVikingCapture, linkPageMetad
         }
       } finally {
         unsubscribe?.();
-        if (job2.state === "pausing") job2.state = "paused";
+        if (job2.state === "pausing") {
+          job2.state = "paused";
+          if(job2.windowHold && allowedWindow){delete job2.windowHold;job2.state="queued";}
+        }
         if (COMPLETE.includes(job2.state)) delete job2.launches;
         const restarted = active2.restarting && job2.state === "queued";
         active2 = null;
@@ -2043,7 +2046,9 @@ import { VIKING_PAGE_PREFIX, VIKING_PREFIX, describeVikingCapture, linkPageMetad
       if (unmarked.length) change();
       return jobs.filter((job2) => job2.root === root2 && (BUSY.includes(job2.state) || job2.state === "paused") && !lost.includes(job2));
     }
+    let allowedWindow = true;
     function pump(first) {
+      if (!allowedWindow) return;
       // An open verification no longer holds the queue: what is queued downloads meanwhile.
       if (active2) return;
       const job2 = first?.state === "queued" ? first : jobs.find((item) => item.state === "queued");
@@ -2699,6 +2704,28 @@ import { VIKING_PAGE_PREFIX, VIKING_PREFIX, describeVikingCapture, linkPageMetad
         if (active2) console.log(`[download-queue] ${id} queued behind ${active2.job.id} (${active2.job.state})`);
         pump();
         return id;
+      },
+      move(id,step) {
+        const group=jobs.filter(item=>item.state==='queued');
+        const i=group.findIndex(item=>item.id===id);
+        if(i<0||!group[i+step]||Math.abs(step)!==1)throw Error('No adjacent queued item');
+        const x=jobs.indexOf(group[i]),y=jobs.indexOf(group[i+step]);
+        [jobs[x],jobs[y]]=[jobs[y],jobs[x]];
+        try {save();} catch(error){[jobs[x],jobs[y]]=[jobs[y],jobs[x]];throw error;}
+        emit2();
+      },
+      window(open) {
+        allowedWindow=open;
+        const active=active2?.job;
+        if (!open&&active&&['connecting','resolving','downloading'].includes(active.state)&&!active.streamed) {
+          active.windowHold=true;this.pause(active.id);
+        }
+        if(open) {
+          for(const job of jobs)if(job.windowHold&&job.state==='paused'){
+            delete job.windowHold;this.resume(job.id);
+          }
+          pump();
+        }
       },
       pause(id) {
         const job2 = find(id);

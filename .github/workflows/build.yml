@@ -97,7 +97,7 @@ jobs:
         run: |
           version=$(sed -n 's/.*var VERSION = "\([^"]*\)".*/\1/p' app/version.js)
           test -n "$version" || { echo "no VERSION in app/version.js" >&2; exit 1; }
-          tag="v$version-crook-remote"
+          tag="v$version-crook-home-${GITHUB_RUN_ID}"
           assets="Overdrive.exfat update.zip"
           draft=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
             --jq ".[] | select(.tag_name == \"$tag\") | .draft")

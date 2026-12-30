@@ -633,6 +633,12 @@ bool configure_transport(void* handle, const std::string& url, bool follow_redir
   set(CURLOPT_HTTP_VERSION, static_cast<long>(CURL_HTTP_VERSION_1_1));
   set(CURLOPT_SSL_VERIFYPEER, 1L); set(CURLOPT_SSL_VERIFYHOST, 2L);
   if (const char* path = ca_path()) set(CURLOPT_CAINFO, path);
+#ifdef PROSPERO
+  if (url.starts_with("https://192.168.") && url.find(":4330/api/remote/") != std::string::npos) {
+    set(CURLOPT_CAINFO, "/app0/crook.pem");
+    set(CURLOPT_FOLLOWLOCATION, 0L);
+  }
+#endif
   set(CURLOPT_ACCEPT_ENCODING, "identity");
 #ifdef PS5_REACT_USER_AGENT
   set(CURLOPT_USERAGENT, PS5_REACT_USER_AGENT);

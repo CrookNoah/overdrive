@@ -70,6 +70,7 @@ export const FileSystem = {
   readDir: path => host().fs.readDir(path),
   /** @param {string} path @returns {FileStat | null} */
   // device/inode remain strings to preserve native 64-bit filesystem identities.
+  linkStat: path => host().fs.linkStat(path),
   stat: path => host().fs.stat(path),
   /** @param {string} path @returns {boolean} */
   exists: path => host().fs.stat(path) !== null,

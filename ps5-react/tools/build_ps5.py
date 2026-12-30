@@ -413,6 +413,9 @@ def main():
     run([host_tool, "self", "--inspect", "--file", app / "sce_module/libc.prx"])
     service_receipt = None
     if args.with_service:
+        # Fixed-size slots personalized on the owner's PC after verifying the artifact.
+        (app / "crook.txt").write_bytes(b"CROOK_ENDPOINT_V1".ljust(256))
+        (app / "crook.pem").write_bytes(b"CROOK_CERTIFICATE_V1".ljust(4096))
         from build_service import build as build_service
         service_elf = build_service(app_dir, sdk, cross / "_deps/quickjs-build/libqjs.a", app, app / "overdrive-service.elf", env)
         service_receipt = json.loads(service_elf.with_suffix(".receipt.json").read_text())

@@ -1,6 +1,7 @@
 // Shared by the relay, web client and console service. No native or Node dependencies.
 export const PROTOCOL = 1;
-export const METHODS = Object.freeze(['catalog.home', 'catalog.list', 'catalog.game', 'downloads.enqueue', 'downloads.debrid',
+import {homeArgs} from './service/home.js';
+export const METHODS = Object.freeze(['home.info','home.cloud','home.order','home.plan','home.list','home.delete','catalog.home', 'catalog.list', 'catalog.game', 'downloads.enqueue', 'downloads.debrid',
   'downloads.pause', 'downloads.resume', 'downloads.cancel', 'downloads.remove', 'downloads.openBrowser', 'downloads.reconnect',
   'downloads.confirmCapturedFile', 'downloads.continueWithURL']);
 export function record(value) { return value !== null && typeof value === 'object' && !Array.isArray(value); }
@@ -8,6 +9,7 @@ export function text(value, max = 160) { return typeof value === 'string' && val
 export function command(value) {
   if (!record(value) || !METHODS.includes(value.method) || !record(value.args)) throw new Error('Unsupported command.');
   const a = value.args;
+  if(value.method.startsWith('home.'))return {method:value.method,args:homeArgs(value.method,a)};
   if(value.method==='catalog.home')return {method:value.method,args:{}};
   if (value.method === 'catalog.list') {
     if (a.query !== undefined && (typeof a.query !== 'string' || a.query.length > 100)) throw new Error('Search is too long.');

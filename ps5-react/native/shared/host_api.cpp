@@ -115,6 +115,14 @@ JSValue fs_read_dir(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
   return listing.list;
 }
 
+JSValue fs_link_stat(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
+  Path path(ctx, argv[0]);
+  struct stat st;
+  if (!path || lstat(path.real(), &st) != 0)
+    return path && errno == ENOENT ? JS_NULL : path.error("fs.linkStat");
+  return entry(ctx, base_name(path.app()), st);
+}
+
 JSValue fs_stat(JSContext* ctx, JSValueConst, int, JSValueConst* argv) {
   Path path(ctx, argv[0]);
   struct stat st;
@@ -600,7 +608,7 @@ JSValue namespace_object(JSContext* ctx, const char* space, const Function (&fun
 }
 
 constexpr Function kFs[] = {
-  {"readDir", fs_read_dir, 1}, {"stat", fs_stat, 1}, {"readFile", fs_read_file, 1},
+  {"readDir", fs_read_dir, 1}, {"linkStat", fs_link_stat, 1}, {"stat", fs_stat, 1}, {"readFile", fs_read_file, 1},
   {"writeFile", fs_write_file, 4}, {"mkdir", fs_mkdir, 2}, {"remove", fs_remove, 1},
   {"removeTree", fs_remove_tree, 1}, {"removeAsync", fs_remove_async, 1},
   {"rename", fs_rename, 2}, {"copyFile", fs_copy_file, 2}, {"chmod", fs_chmod, 2}, {"mounts", fs_mounts, 0}, {"diskUsage", fs_disk_usage, 1},

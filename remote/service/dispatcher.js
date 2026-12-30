@@ -12,7 +12,7 @@ const linkOf=job=>{
   if(job.proxy.expired)return job.proxy.refusal||'expired';
   return job.proxy.halted?'reconnected':'';
 };
-export function createDispatcher({queue,listGames,getGame,editionsOf=game=>[game],storageRoots,freeBytes,driveName,diskUsage=()=>null,formatsOf=game=>game.formats||[],availableReleases=game=>game.releases||[],recommended=()=>-1,asksWhere=()=>false,pkgMode=()=>'ask',setPkgMode=()=>{},debrid=NO_DEBRID,debridMode=()=>'ask',version,mode='service',journal,diagnostics=createDiagnostics('elf.dispatch')}) {
+export function createDispatcher({home,queue,listGames,getGame,editionsOf=game=>[game],storageRoots,freeBytes,driveName,diskUsage=()=>null,formatsOf=game=>game.formats||[],availableReleases=game=>game.releases||[],recommended=()=>-1,asksWhere=()=>false,pkgMode=()=>'ask',setPkgMode=()=>{},debrid=NO_DEBRID,debridMode=()=>'ask',version,mode='service',journal,diagnostics=createDiagnostics('elf.dispatch')}) {
   const snapshot=()=>publicSnapshot({protocol:PROTOCOL,version,name:'My PS5',mode,capabilities:typeof queue.remove==='function'?['downloads.remove']:[],
     drives:storageRoots().map(root=>{let total=0;try{total=diskUsage(root)?.total||0;}catch{}return {root,name:driveName(root),free:freeBytes(root),total};}),
     jobs:queue.snapshot().map(j=>({id:j.id,title:j.title,state:j.state,gameId:j.gameId,
@@ -27,6 +27,7 @@ export function createDispatcher({queue,listGames,getGame,editionsOf=game=>[game
   const viaTorbox=async release=>!release.parts&&await debrid.serviceFor(release)==='torbox';
   async function execute(value) {
     const {method,args:a}=command(value);
+    if(method.startsWith('home.')&&home)return home.execute(method,a);
     if(method==='catalog.home')return catalogueHome(listGames());
     if(method==='catalog.list') {
       return cataloguePage(listGames(),a,formatsOf);

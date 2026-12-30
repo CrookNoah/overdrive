@@ -43,12 +43,24 @@ const localJournal=createJournal(store,'local-commands');
 // The app's own rules for a linked debrid service (DownloadButton.jsx).
 const debrid={linked:()=>linkedDebrid()[0]||'',mode:()=>activeMode(),setMode:setDebridMode,supports:release=>Boolean(debridURL(release)),
   serviceFor:debridFor};
-const dispatcher=createDispatcher({queue,listGames:()=>filterGames({filters:NO_FILTERS,query:'',wishlist:[]}),getGame,editionsOf,
+import {homeService} from './home.js';
+import {torbox} from '../../app/state/download-services.js';
+import {createTorbox} from '../../app/state/torbox.js';
+let endpoint='';
+try{endpoint=FileSystem.readFile('/app0/crook.txt').trim();}catch{}
+const privateMode=/^https:\/\/192\.168\.\d{1,3}\.\d{1,3}:4330$/.test(endpoint);
+const home=privateMode?homeService({fs:FileSystem,roots:storageRoots,queue,store,
+  linked:()=>!!torbox(),cloud:()=>createTorbox({http:Http,key:torbox()}).cloud(),
+  busy:()=>queue.awake||packageMover.awake||queue.snapshot().some(j=>['paused','failed','queued'].includes(j.state))}):null;
+home?.tick();
+const dispatcher=createDispatcher({home,queue,listGames:()=>filterGames({filters:NO_FILTERS,query:'',wishlist:[]}),getGame,editionsOf,
   storageRoots,freeBytes,driveName,diskUsage:root=>FileSystem.diskUsage(root),formatsOf:game=>formatIndex[game.id]||[],
   availableReleases:game=>game.releases.filter(release=>!pausedSource(release)),recommended:preferredRelease,asksWhere,pkgMode,setPkgMode,debrid,debridMode:()=>activeMode(),version:VERSION,journal});
-const settings=store.get('settings')||{enabled:false,origin:'https://overdriveps5.dev'};
-if(globalThis.__overdriveStandalone===true){settings.enabled=true;store.set('settings',settings);}
-const bridge=createBridge({http:Http,store,dispatcher,origin:settings.origin});
+const relayStore=privateMode?createStore(FileSystem,directory+'/home-relay'):store;
+const settings=relayStore.get('settings')||{enabled:false,origin:'https://overdriveps5.dev'};
+if(privateMode)settings.origin=endpoint;
+if(globalThis.__overdriveStandalone===true){settings.enabled=true;relayStore.set('settings',settings);}
+const bridge=createBridge({http:Http,store:relayStore,dispatcher,origin:settings.origin});
 if(settings.enabled)bridge.start();
 if(globalThis.__overdriveStandalone===true) {
   // The ELF-only route can pair without ever opening the TV app. Approval takes
@@ -76,16 +88,16 @@ async function local(request) {
     setTimeout(()=>BackHandler.exitApp(),500);return {ok:true};
   }
   if(request.method==='service.enable') {
-    settings.enabled=a.enabled===true;store.set('settings',settings);
+    settings.enabled=a.enabled===true;relayStore.set('settings',settings);
     diagnostics.emit('browser.access_changed',{enabled:settings.enabled});
     if(settings.enabled)bridge.start();else bridge.stop();return {ok:true};
   }
   if(request.method==='service.pair'||request.method==='service.connect') {
-    if(request.method==='service.connect'&&!settings.enabled){settings.enabled=true;store.set('settings',settings);bridge.start();}
+    if(request.method==='service.connect'&&!settings.enabled){settings.enabled=true;relayStore.set('settings',settings);bridge.start();}
     if(!settings.enabled)throw new Error('Enable browser access first.');
     const pairing=await bridge.pair(request.id,{reuse:request.method==='service.connect'});
     if(request.method==='service.connect')return bridge.snapshot();
-    Notifications.show('Overdrive: connect a device','Open overdriveps5.dev/connect. Code: '+pairing.code);
+    Notifications.show('Overdrive: connect a device','Enter this code in Crook Remote: '+pairing.code);
     return pairing;
   }
   if(request.method==='service.approve')return bridge.approve(a.id,a.approved===true,request.id);
@@ -124,6 +136,8 @@ setInterval(()=>{
   reloadServices();
   archiveAccount.reload();
   vikingAccount.reload();
+  home?.tick();
+  if(home&&home.limit()>=0){Downloads.setRateLimit(home.limit()*1024*1024);return;}
   const limit=loadList('settings.json','settings').speedLimit;
   Downloads.setRateLimit([5,10,25].includes(limit)?limit*1024*1024:0);
 },2000);
