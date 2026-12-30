@@ -61,7 +61,10 @@ jobs:
 
       - name: Build
         working-directory: ps5-react
-        run: python3 tools/build_ps5.py --app-dir "$GITHUB_WORKSPACE/app" --llvm /usr/bin
+        run: |
+          python3 tools/build_ps5.py --app-dir "$GITHUB_WORKSPACE/app" --llvm /usr/bin --with-service
+          test -s dist/PPSA99058/overdrive-service.elf
+          test -s dist/PPSA99058/overdrive-service.receipt.json
 
       - name: Package
         run: |
@@ -93,7 +96,7 @@ jobs:
         run: |
           version=$(sed -n 's/.*var VERSION = "\([^"]*\)".*/\1/p' app/version.js)
           test -n "$version" || { echo "no VERSION in app/version.js" >&2; exit 1; }
-          tag="v$version"
+          tag="v$version-crook-remote"
           assets="Overdrive.exfat update.zip"
           draft=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
             --jq ".[] | select(.tag_name == \"$tag\") | .draft")
