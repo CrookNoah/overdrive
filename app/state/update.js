@@ -10,14 +10,7 @@ import { VERSION } from '../version.js';
 import { Archives, Downloads, FileSystem, Http, Platform } from '@ps5-react/core';
 
   var TITLE = "PPSA99058";
-  // Not overridable by a file: an older Overdrive leaves `overdrive/update-feed` in the data
-  // directory naming its own releases repository, which no longer exists — every install upgraded
-  // in place then asked a dead feed for updates instead of this one (issue #122).
-  //
-  // Two feeds, both asked at once: GitHub's release API while the account answers, and this
-  // project's own feed on GitLab, which carries the same shape (the release, its notes, and the
-  // asset's size and sha256). The newest release of the two wins, so one host going quiet never
-  // leaves an installed Overdrive without a way to update.
+  // Only the private feed associated with this image may offer a replacement.
   function homeFeeds() {
     try {
       const host = FileSystem.readFile("/app0/crook.txt").trim();

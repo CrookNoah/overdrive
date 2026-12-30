@@ -6,6 +6,7 @@
 #include "thread_name.hpp"
 #ifdef PROSPERO
 #include "app_config.hpp"
+#include "../ps5/filesystem_access.hpp"
 #endif
 #if !defined(PROSPERO) || PS5_REACT_NETWORKING
 #include <curl/curl.h>
@@ -635,7 +636,9 @@ bool configure_transport(void* handle, const std::string& url, bool follow_redir
   if (const char* path = ca_path()) set(CURLOPT_CAINFO, path);
 #ifdef PROSPERO
   if (url.starts_with("https://192.168.") && url.find(":4330/api/remote/") != std::string::npos) {
-    set(CURLOPT_CAINFO, "/app0/crook.pem");
+    char local_ca[1024];
+    if (!resolve_filesystem_path("/app0/crook.pem", local_ca, sizeof local_ca)) return false;
+    set(CURLOPT_CAINFO, local_ca);
     set(CURLOPT_FOLLOWLOCATION, 0L);
   }
 #endif
