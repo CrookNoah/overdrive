@@ -47,8 +47,9 @@ import {homeService} from './home.js';
 import {torbox} from '../../app/state/download-services.js';
 import {createTorbox} from '../../app/state/torbox.js';
 let endpoint='';
-try{endpoint=FileSystem.readFile('/app0/crook.txt').trim();}catch{}
+try{endpoint=FileSystem.readFile(directory+'/crook.txt').trim();}catch{}
 const privateMode=/^https:\/\/192\.168\.\d{1,3}\.\d{1,3}:4330$/.test(endpoint);
+if(!privateMode)throw Error('Start the service from the personalized Crook Home image.');
 const home=privateMode?homeService({fs:FileSystem,roots:storageRoots,queue,store,
   linked:()=>!!torbox(),cloud:()=>createTorbox({http:Http,key:torbox()}).cloud(),
   busy:()=>queue.awake||packageMover.awake||queue.snapshot().some(j=>['paused','failed','queued'].includes(j.state))}):null;

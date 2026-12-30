@@ -59,6 +59,18 @@ export function createServiceClient({fs,packages,notify=()=>{},now=Date.now,slee
       const started=now();
       if(older)await replaceOlderService(state);
       if(mailbox.status()?.stopped)await sleep(1000);
+      // The standalone process has its own /app0. Copy only the public home endpoint and certificate.
+      if(fs.exists?.('/app0/crook.txt')){
+        const endpoint=fs.readFile('/app0/crook.txt').trim();
+        if(!/^https:\/\/192\.168\.\d{1,3}\.\d{1,3}:4330$/.test(endpoint))throw Error('Install the home image prepared by Crook Home.');
+        const pem=fs.readFile('/app0/crook.pem').trim();
+        if(!pem.startsWith('-----BEGIN CERTIFICATE-----'))throw Error('Missing home certificate.');
+        fs.mkdir(DIRECTORY,{recursive:true});
+        for(const [name,text] of [['crook.pem',pem+'\n'],['crook.txt',endpoint]]){
+          const file=DIRECTORY+'/'+name;
+          fs.writeFile(file+'.tmp',text,{sync:true});fs.rename(file+'.tmp',file);
+        }
+      }
       await packages.startService();
       diagnostics.emit('loader.ready',{durationMs:now()-started});
       for(let i=0;i<100;i++){
