@@ -16,7 +16,7 @@ test('midnight crossing',()=>{
 });
 test('stale, linked and busy files refused before unlink',async()=>{
  let busy=false,removed='',file={device:'1',inode:'2',isFile:true,size:20,modified:15};
- const fs={linkStat:p=>p.endsWith('a')?file:p.endsWith('link')?{}:{isDirectory:true},readDir:()=>[{name:'a'},{name:'link'}],remove:p=>{removed=p}};
+ const fs={linkStat:p=>p.endsWith('/a')?file:p.endsWith('link')?{}:{isDirectory:true},readDir:()=>[{name:'a'},{name:'link'}],remove:p=>{removed=p}};
  const s=homeService({fs,store:{get:()=>null},busy:()=>busy,roots:()=>['/data']});
  const {entries}=await s.execute('home.list',args);
  assert.equal(entries.length,1);

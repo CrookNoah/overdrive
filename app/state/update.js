@@ -18,10 +18,15 @@ import { Archives, Downloads, FileSystem, Http, Platform } from '@ps5-react/core
   // project's own feed on GitLab, which carries the same shape (the release, its notes, and the
   // asset's size and sha256). The newest release of the two wins, so one host going quiet never
   // leaves an installed Overdrive without a way to update.
-  var FEEDS = [
-    { name: "github", url: "https://api.github.com/repos/MyLuxy/overdrive/releases/latest" },
-    { name: "gitlab", url: "https://gitlab.com/myluxy/overdrive/-/raw/main/update-feed.json" }
-  ];
+  function homeFeeds() {
+    try {
+      const host = FileSystem.readFile("/app0/crook.txt").trim();
+      if (/^https:\/\/192\.168\.\d{1,3}\.\d{1,3}:4330$/.test(host)) {
+        return [{name:"Crook Home", url:host+"/api/remote/crook-feed"}];
+      }
+    } catch {}
+    return [];
+  }
   function location() {
     if (Platform.OS !== "ps5") return { installDir: `${FileSystem.dataDir}/homebrew/${TITLE}`, workDir: `${FileSystem.dataDir}/overdrive-update` };
     return locateInstall({ http: Http, fs: FileSystem, title: TITLE, roots: storageRoots });
@@ -47,7 +52,7 @@ import { Archives, Downloads, FileSystem, Http, Platform } from '@ps5-react/core
       archives: Archives,
       fs: FileSystem,
       version: VERSION,
-      feeds: FEEDS,
+      feeds: homeFeeds(),
       asset: assetFor(install),
       marker: `${stateDir()}/pending-image.json`,
       ...install
